@@ -1,0 +1,1005 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>✨ Culinaria: Animated Recipe Manager Deluxe</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollToPlugin.min.js"></script>
+    
+    <style>
+        /* Custom Tailwind Configuration for Dark Mode */
+        :root {
+            --bg-light: #f4f7f9;
+            --bg-dark: #1f2937; /* Gray-800 */
+        }
+        
+        body {
+            background-color: var(--bg-light);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow-x: hidden; 
+            transition: background-color 0.5s ease; /* Smooth background change for dark mode */
+        }
+        .dark body {
+            background-color: var(--bg-dark);
+        }
+
+        /* Video Background Styling */
+        #video-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            min-width: 100%;
+            min-height: 100%;
+            width: auto;
+            height: auto;
+            z-index: -1;
+            overflow: hidden;
+            opacity: 0.1; /* Subtle effect */
+            filter: grayscale(100%);
+            transition: opacity 0.5s ease;
+        }
+
+        /* Recipe Card 3D Flip Setup */
+        .recipe-card-front, .recipe-card-back {
+            backface-visibility: hidden;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            border-radius: 0.75rem;
+        }
+        .recipe-card-back {
+            transform: rotateY(180deg);
+        }
+        .recipe-card-inner {
+            transition: transform 0.8s;
+            transform-style: preserve-3d;
+        }
+        /* Hover to trigger the 3D flip */
+        .recipe-card-container:hover .recipe-card-inner {
+            transform: rotateY(180deg);
+        }
+        .recipe-card-container {
+            perspective: 1000px;
+        }
+
+        /* Splash Screen Overlay - Teal Color */
+        #splash-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #008080; /* Strong Teal Background */
+            color: white;
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+        }
+        
+        /* New custom style for image wrapper */
+        .splash-image-wrapper {
+            width: 6rem; /* Tailwind w-24 */
+            height: 6rem; /* Tailwind h-24 */
+            overflow: hidden;
+            border-radius: 9999px; /* Tailwind rounded-full */
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+        }
+        
+        /* Delete Confirmation Modal Styling */
+        #delete-modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.7);
+            z-index: 101;
+            display: none;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* Login Modal Styling */
+        #login-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            z-index: 150;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        #login-modal {
+            background: linear-gradient(135deg, #1f2937, #374151); /* Dark gradient */
+            color: white;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+        }
+        
+        /* Custom Scrollbar for Instructions Back Card */
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background-color: #0d9488; /* Teal-600 */
+            border-radius: 3px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background-color: #374151; /* Gray-700 */
+        }
+
+        /* Slider Styles */
+        #video-slider-container {
+            overflow: hidden;
+            position: relative;
+        }
+        .slider-item {
+            width: 100%;
+            flex-shrink: 0;
+        }
+        .slider-dot {
+            transition: background-color 0.3s;
+        }
+
+        /* Thank You Screen Styling */
+        #thank-you-screen {
+            background: linear-gradient(135deg, #0f172a, #1e293b); /* Slate Dark Gradient */
+            transition: none; /* Disable default body transition */
+        }
+    </style>
+</head>
+<body>
+
+    <video autoplay muted loop id="video-bg">
+        <source src="https://media.w3.org/2010/05/sintel/trailer.mp4" type="video/mp4">
+        Your browser does not support the video tag.
+    </video>
+
+    <div id="login-overlay">
+        <div id="login-modal" class="p-12 rounded-2xl w-full max-w-md transform scale-0 opacity-0 text-center">
+            <h2 class="text-4xl font-extrabold text-teal-400 mb-6">Welcome Back! 🧑‍🍳</h2>
+            <p class="text-gray-300 mb-8">Please log in to access **Culinaria Deluxe**</p>
+            <form id="login-form">
+                <input type="text" id="username" placeholder="Username (Hint: admin)" class="w-full p-4 mb-4 border-2 border-teal-500 rounded-xl bg-gray-700 text-white placeholder-gray-400 focus:outline-none focus:ring-4 focus:ring-teal-500 transition duration-300 input-animated" required>
+                <input type="password" id="password" placeholder="Password (Hint: 1234)" class="w-full p-4 mb-6 border-2 border-teal-500 rounded-xl bg-gray-700 text-white placeholder-gray-400 focus:outline-none focus:ring-4 focus:ring-teal-500 transition duration-300 input-animated" required>
+                <button type="submit" id="login-btn" class="w-full bg-teal-600 hover:bg-teal-700 text-white font-bold py-4 rounded-xl transition duration-300 transform hover:scale-[1.05] shadow-lg">
+                    Log In
+                </button>
+            </form>
+            <p id="login-error" class="text-red-400 mt-4 hidden">Invalid credentials. Try again.</p>
+        </div>
+    </div>
+    
+    <div id="splash-screen">
+        <p class="text-2xl font-light mb-4 text-teal-200" id="splash-intro-context">
+            <span class="font-bold block mb-1">K.S. School of Business Management</span>
+            M.Sc. I.T. (2nd Year) Project for Hackathon
+        </p>
+        
+        <div class="text-9xl mb-6 flex space-x-6" id="splash-icon-group">
+            <span id="splash-icon-student">🧑‍🎓</span>
+            <div id="splash-icon-food" class="splash-image-wrapper">
+                </div>
+        </div>
+        
+        <h1 class="text-7xl font-extrabold tracking-widest mb-2" id="splash-title">Culinaria</h1>
+        
+        <p class="text-2xl font-light mb-4 text-teal-200" id="splash-names">
+            Presented by: *Feny Panchal* & *Radhika changani* & *Mayank Vaghela*
+        </p>
+        
+        <p class="text-xl italic font-light mt-4" id="splash-tagline">
+            Your Culinary Secrets, Animated. **We are excited to participate!**
+        </p>
+    </div>
+    
+    <div id="delete-modal-overlay">
+        <div id="delete-modal" class="bg-white dark:bg-gray-700 p-8 rounded-xl shadow-2xl w-96 text-center transform scale-0">
+            <h3 class="text-3xl font-bold text-red-500 mb-4">Are you sure?</h3>
+            <p class="text-gray-700 dark:text-gray-300 mb-6">You are about to delete: <strong id="delete-recipe-name" class="text-teal-600 dark:text-teal-400"></strong></p>
+            <div class="flex justify-center space-x-4">
+                <button id="confirm-delete-btn" class="bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-6 rounded-lg transition duration-200">Delete</button>
+                <button id="cancel-delete-btn" class="bg-gray-300 dark:bg-gray-600 hover:bg-gray-400 dark:hover:bg-gray-500 text-gray-800 dark:text-white font-bold py-2 px-6 rounded-lg transition duration-200">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="main-content" style="display: none;"> 
+        
+        <nav class="sticky top-0 z-50 p-4 bg-white/90 dark:bg-gray-800/90 backdrop-blur-sm shadow-lg transition duration-500">
+            <div class="max-w-6xl mx-auto flex justify-between items-center">
+                <h1 class="text-3xl font-extrabold text-teal-600 dark:text-teal-400 tracking-wider">🍽️ Culinaria</h1>
+                <div class="flex items-center space-x-6">
+                    <a href="#recipe-section" id="nav-recipes" class="text-gray-700 dark:text-gray-300 font-semibold hover:text-teal-600 dark:hover:text-teal-400 transition duration-300">Recipes</a>
+                    <a href="#video-slider-section" id="nav-videos" class="text-gray-700 dark:text-gray-300 font-semibold hover:text-teal-600 dark:hover:text-teal-400 transition duration-300">Videos</a>
+                    <a href="#team-section" id="nav-team" class="text-gray-700 dark:text-gray-300 font-semibold hover:text-teal-600 dark:hover:text-teal-400 transition duration-300">Developers</a>
+                    
+                    <button id="theme-toggle" class="text-gray-700 dark:text-gray-300 transition duration-300 hover:text-teal-600 dark:hover:text-teal-400">
+                        <svg id="sun-icon" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" style="display:none;">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+                        </svg>
+                        <svg id="moon-icon" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+                        </svg>
+                    </button>
+                    <button id="thank-you-btn" class="bg-purple-600 hover:bg-purple-700 text-white text-sm font-semibold py-2 px-4 rounded-lg transition duration-300 transform hover:scale-105">
+                        Thank You / End 🚀
+                    </button>
+                    <button id="logout-btn" class="bg-red-500 hover:bg-red-600 text-white text-sm font-semibold py-2 px-4 rounded-lg transition duration-300">Logout</button>
+                </div>
+            </div>
+        </nav>
+
+        <div class="max-w-6xl mx-auto p-8 pt-10">
+
+            <section id="video-slider-section" class="mb-12 p-6 bg-white dark:bg-gray-800 rounded-xl shadow-2xl transition duration-500">
+                <h2 class="text-3xl font-extrabold text-teal-600 dark:text-teal-400 mb-6 text-center">🎥 Animated Cooking Videos</h2>
+                <div id="video-slider-container" class="relative">
+                    <div id="slider-track" class="flex transition-transform duration-500 ease-in-out">
+                        <div class="slider-item p-4">
+                            <iframe class="w-full aspect-video rounded-xl shadow-xl" src="https://www.youtube.com/embed/S433_mP-T5k" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+                            <p class="text-center mt-3 text-lg font-semibold dark:text-gray-200">How to Make Perfect Dal Tadka (Test Video 1)</p>
+                        </div>
+                        <div class="slider-item p-4">
+                            <iframe class="w-full aspect-video rounded-xl shadow-xl" src="https://www.youtube.com/embed/rP2_rJd3o6o" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+                            <p class="text-center mt-3 text-lg font-semibold dark:text-gray-200">Easy Indian Samosa Recipe (Test Video 2)</p>
+                        </div>
+                        <div class="slider-item p-4">
+                            <iframe class="w-full aspect-video rounded-xl shadow-xl" src="https://www.youtube.com/embed/Pj15dK8J3kU" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+                            <p class="text-center mt-3 text-lg font-semibold dark:text-gray-200">Authentic Pav Bhaji Recipe (Test Video 3)</p>
+                        </div>
+                    </div>
+                    
+                    <div class="absolute bottom-4 left-0 right-0 flex justify-center space-x-2 p-2">
+                        <button class="slider-dot w-3 h-3 bg-teal-600 rounded-full" data-slide="0"></button>
+                        <button class="slider-dot w-3 h-3 bg-gray-400 rounded-full" data-slide="1"></button>
+                        <button class="slider-dot w-3 h-3 bg-gray-400 rounded-full" data-slide="2"></button>
+                    </div>
+
+                    <button id="prev-slide" class="absolute top-1/2 left-2 transform -translate-y-1/2 bg-teal-600/70 hover:bg-teal-700/90 text-white p-3 rounded-full transition duration-300 z-10 hidden md:block">
+                        <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
+                    </button>
+                    <button id="next-slide" class="absolute top-1/2 right-2 transform -translate-y-1/2 bg-teal-600/70 hover:bg-teal-700/90 text-white p-3 rounded-full transition duration-300 z-10 hidden md:block">
+                        <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+                    </button>
+                </div>
+            </section>
+            
+            <header id="recipe-section" class="text-center mb-10 p-6 bg-white dark:bg-gray-800 shadow-xl rounded-xl transition duration-500">
+                <h1 class="text-5xl font-extrabold text-teal-600 dark:text-teal-400 tracking-wider">📝 My Recipe Book</h1>
+                <p class="text-gray-500 dark:text-gray-400 mt-2">Manage your favorite dishes with style and stunning animations.</p>
+            </header>
+
+            <div class="flex flex-col sm:flex-row justify-between items-center mb-8 p-4 bg-white dark:bg-gray-800 rounded-xl shadow-md transition duration-500">
+                <div class="w-full sm:w-1/3 relative mb-4 sm:mb-0 sm:mr-4">
+                    <input type="text" id="search-input" placeholder="Search by name or ingredients..." 
+                           class="w-full p-3 pl-10 border-2 border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg focus:border-teal-500 transition duration-300 input-animated">
+                    <svg class="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                </div>
+                
+                <div class="w-full sm:w-1/3 relative mb-4 sm:mb-0 sm:mr-4">
+                    <select id="category-filter" class="w-full p-3 border-2 border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-lg focus:border-teal-500 transition duration-300 appearance-none bg-white dark:bg-gray-700">
+                        <option value="ALL">All Categories</option>
+                        <option value="Vegetarian">Vegetarian (શાકાહારી)</option>
+                        <option value="Non-Veg">Non-Veg (માંસાહારી)</option>
+                        <option value="Dessert">Desserts (મીઠાઈ)</option>
+                        <option value="Snack">Snacks (નાસ્તો)</option>
+                        <option value="Beverage">Beverage (પીણું)</option>
+                    </select>
+                </div>
+
+                <button id="add-recipe-btn" class="w-full sm:w-auto bg-teal-600 hover:bg-teal-700 text-white font-bold py-3 px-6 rounded-lg transition duration-300 transform hover:scale-105 shadow-md">
+                    + Add New Recipe
+                </button>
+            </div>
+
+            <div id="recipe-form-container" class="mb-8 p-6 bg-white dark:bg-gray-800 rounded-xl shadow-2xl transition duration-500 overflow-hidden" style="display: none; height: 0;">
+                <h2 class="text-3xl font-bold mb-4 text-gray-800 dark:text-gray-200" id="form-title">Add New Recipe</h2>
+                <form id="recipe-form" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <input type="hidden" id="recipe-id">
+                    
+                    <input type="text" id="recipe-name" placeholder="Recipe Name" class="p-3 border rounded-lg focus:border-teal-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white input-animated" required>
+                    <select type="text" id="recipe-category" class="p-3 border rounded-lg focus:border-teal-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white input-animated" required>
+                        <option value="">Select Category</option>
+                        <option value="Vegetarian">Vegetarian (શાકાહારી)</option>
+                        <option value="Non-Veg">Non-Veg (માંસાહારી)</option>
+                        <option value="Dessert">Desserts (મીઠાઈ)</option>
+                        <option value="Snack">Snacks (નાસ્તો)</option>
+                        <option value="Beverage">Beverage (પીણું)</option>
+                    </select>
+                    
+                    <input type="text" id="recipe-ingredients" placeholder="Ingredients (comma-separated)" class="p-3 border rounded-lg focus:border-teal-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white md:col-span-2 input-animated" required>
+                    
+                    <textarea id="recipe-instructions" placeholder="Step-by-step Instructions" rows="3" class="p-3 border rounded-lg focus:border-teal-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white md:col-span-2 input-animated" required></textarea>
+                    
+                    <button type="submit" class="bg-green-500 hover:bg-green-600 text-white font-bold py-3 rounded-lg md:col-span-1 transition duration-300 transform hover:scale-[1.02]" id="submit-btn">Save Recipe</button>
+                    <button type="button" class="bg-red-500 hover:bg-red-600 text-white font-bold py-3 rounded-lg md:col-span-1 transition duration-300 transform hover:scale-[1.02]" id="cancel-btn">Cancel</button>
+                </form>
+            </div>
+
+            <div id="recipes-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                </div>
+            
+            <p id="no-recipes-message" class="text-center text-gray-500 dark:text-gray-400 mt-10 text-xl hidden">No recipes found. Add your first dish!</p>
+        </div>
+
+        <div id="team-section" class="max-w-6xl mx-auto mb-10 p-8 bg-white dark:bg-gray-800 rounded-xl shadow-2xl transition duration-500 mt-12">
+            <h2 class="text-3xl font-extrabold text-teal-600 dark:text-teal-400 mb-6 text-center">🧑‍💻 Meet the Developers</h2>
+            <div class="flex flex-col md:flex-row justify-center gap-8">
+                
+                <div id="card-feny" class="w-full md:w-1/2 p-6 bg-teal-50 dark:bg-gray-700 rounded-lg shadow-lg border-l-4 border-teal-500 transform scale-0 opacity-0">
+                    <h3 class="text-2xl font-bold text-teal-700 dark:text-teal-300 mb-2">Feny Panchal</h3>
+                    <p class="text-sm font-semibold text-gray-600 dark:text-gray-300 mb-3">M.Sc. I.T. 2nd Year Student</p>
+                    <p class="text-gray-800 dark:text-gray-200">
+                        **Role:** Frontend Design & GSAP Animator
+                    </p>
+                    <p class="text-gray-600 dark:text-gray-400 mt-2 italic">
+                        "Passionate about creating visually appealing and smooth user experiences. Bringing the recipes to life with fluid animations!"
+                    </p>
+                </div>
+                <div id="card-radhika" class="w-full md:w-1/2 p-6 bg-teal-50 dark:bg-gray-700 rounded-lg shadow-lg border-l-4 border-teal-500 transform scale-0 opacity-0">
+                    <h3 class="text-2xl font-bold text-teal-700 dark:text-teal-300 mb-2">Radhika changani</h3>
+                    <p class="text-sm font-semibold text-gray-600 dark:text-gray-300 mb-3">M.Sc. I.T. 2nd Year Student</p>
+                    <p class="text-gray-800 dark:text-gray-200">
+                        **Role:** Frontend Design & GSAP Animator
+                    </p>
+                    <p class="text-gray-600 dark:text-gray-400 mt-2 italic">
+                        "Passionate about creating visually appealing and smooth user experiences. Bringing the recipes to life with fluid animations!"
+                    </p>
+                </div>
+
+                <div id="card-mayank" class="w-full md:w-1/2 p-6 bg-teal-50 dark:bg-gray-700 rounded-lg shadow-lg border-l-4 border-teal-500 transform scale-0 opacity-0">
+                    <h3 class="text-2xl font-bold text-teal-700 dark:text-teal-300 mb-2">Mayank Vaghela</h3>
+                    <p class="text-sm font-semibold text-gray-600 dark:text-gray-300 mb-3">M.Sc. I.T. 2nd Year Student</p>
+                    <p class="text-gray-800 dark:text-gray-200">
+                        **Role:** Core Logic & Data Management (CRUD)
+                    </p>
+                    <p class="text-gray-600 dark:text-gray-400 mt-2 italic">
+                        "Focused on building robust and functional application logic. Ensuring every recipe is saved, updated, and filtered correctly."
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div id="thank-you-screen" class="fixed top-0 left-0 w-full h-full bg-gray-900 text-white z-[1000] flex flex-col justify-center items-center opacity-0 pointer-events-none">
+        <div id="thank-you-container" class="text-center p-10 bg-gray-800/80 backdrop-blur-md rounded-2xl shadow-2xl">
+            <h2 id="thank-you-main-text" class="text-8xl md:text-9xl font-extrabold text-teal-400 mb-8 tracking-wider">THANK YOU! 🙏</h2>
+            <p id="thank-you-sub-text" class="text-3xl font-light text-gray-300 mb-10">
+                We hope you enjoyed **Culinaria Deluxe** presentation.
+            </p>
+            <div class="space-y-4">
+                <p class="text-xl text-yellow-300 font-semibold mb-2">Presented By:</p>
+                <p id="name-feny" class="text-3xl font-mono text-purple-300 font-bold">Feny Panchal</p>
+                 <p id="name-radhika" class="text-3xl font-mono text-purple-300 font-bold">Radhika Changani</p>
+                <p id="name-mayank" class="text-3xl font-mono text-purple-300 font-bold">Mayank Vaghela</p>
+                <p class="text-lg text-teal-500 mt-4">K.S. School of Business Management, M.Sc. I.T.</p>
+            </div>
+        </div>
+    </div>
+    <script>
+        gsap.registerPlugin(ScrollToPlugin);
+
+        // --- Data Structure (Now 200 Recipes with Category and Favorite) ---
+        const BASE_ID = Date.now(); 
+
+        let recipes = JSON.parse(localStorage.getItem('recipes')) || [
+            { id: BASE_ID + 1, name: "Masala Chai", ingredients: "Tea leaves, Milk, Ginger, Cardamom, Sugar", instructions: "Boil water, add ingredients, simmer, strain and enjoy.", image: 'bg-red-200', category: 'Beverage', isFavorite: true },
+            { id: BASE_ID + 2, name: "Aloo Paratha", ingredients: "Potatoes, Wheat flour, Spices, Butter", instructions: "Boil potatoes, mash, mix spices, stuff in dough, roll and cook.", image: 'bg-yellow-200', category: 'Vegetarian', isFavorite: false },
+            { id: BASE_ID + 3, name: "Khaman Dhokla", ingredients: "Gram flour (besan), Yogurt, Ginger-chilli paste, Eno", instructions: "Mix batter, steam for 15 mins, temper with mustard seeds and serve.", image: 'bg-green-200', category: 'Snack', isFavorite: true },
+            { id: BASE_ID + 4, name: "Pani Puri", ingredients: "Puri, Potatoes, Tamarind Chutney, Spicy Water (Tikka Pani)", instructions: "Make a hole in the puri, fill with potato mix, add chutney, dip in pani and eat quickly.", image: 'bg-blue-200', category: 'Snack', isFavorite: false },
+            { id: BASE_ID + 5, name: "Jalebi", ingredients: "Maida (All-purpose flour), Yogurt, Saffron, Sugar Syrup", instructions: "Ferment the batter, pipe spirals into hot oil, deep fry, and soak in warm sugar syrup.", image: 'bg-indigo-200', category: 'Dessert', isFavorite: false },
+            { id: BASE_ID + 6, name: "Sev Tameta Nu Shaak", ingredients: "Tomatoes, Sev (Crunchy Noodles), Garlic, Green Chillies, Spices", instructions: "Sauté the spices and tomatoes, cook until soft, and mix in the sev right before serving.", image: 'bg-purple-200', category: 'Vegetarian', isFavorite: false },
+            { id: BASE_ID + 7, name: "Dal Baati Churma", ingredients: "Chana Dal, Whole Wheat Dough, Ghee, Jaggery, Nuts", instructions: "Boil Dal. Bake the Baatis (round breads). Crush the Baatis and mix with Jaggery/Ghee to make Churma. Serve all three together.", image: 'bg-orange-200', category: 'Vegetarian', isFavorite: true },
+            { id: BASE_ID + 8, name: "Chicken Biryani", ingredients: "Chicken, Basmati Rice, Yogurt, Saffron, Biryani Masala", instructions: "Marinate chicken pieces, layer with partially cooked aromatic rice, add herbs, and slow-cook (Dum) for perfection.", image: 'bg-pink-200', category: 'Non-Veg', isFavorite: true },
+            { id: BASE_ID + 9, name: "Vada Pav", ingredients: "Potato Vada, Pav (Bread), Dry Garlic Chutney", instructions: "Stuff spicy potato vada between a pav, press gently, and serve with chutney. The famous Mumbai street food.", image: 'bg-lime-200', category: 'Snack', isFavorite: false },
+            { id: BASE_ID + 10, name: "Samosa", ingredients: "Maida (Flour), Potatoes, Peas, Spices, Oil", instructions: "Prepare triangular pastry cones, fill with spiced potato mix, and deep-fry until golden and crispy.", image: 'bg-amber-200', category: 'Snack', isFavorite: false },
+            { id: BASE_ID + 11, name: "Rajma Chawal", ingredients: "Kidney Beans (Rajma), Rice, Tomato, Onion, Punjabi Spices", instructions: "Slow-cook Rajma in a thick, spicy, gravy base and serve hot with plain boiled Chawal (rice).", image: 'bg-cyan-200', category: 'Vegetarian', isFavorite: true },
+            { id: BASE_ID + 12, name: "Rasgulla", ingredients: "Chhena (Cottage Cheese), Sugar, Cardamom, Water", instructions: "Knead Chhena into balls, then boil them in a thin sugar syrup until they puff up into spongy sweets.", image: 'bg-fuchsia-200', category: 'Dessert', isFavorite: false },
+            { id: BASE_ID + 13, name: "Pav Bhaji", ingredients: "Mixed Vegetables, Pav, Butter, Pav Bhaji Masala", instructions: "Boil and mash vegetables, cook in a thick spicy gravy with lots of butter, and serve with toasted buttered pav.", image: 'bg-rose-200', category: 'Snack', isFavorite: true },
+            { id: BASE_ID + 14, name: "Undhiyu", ingredients: "Mixed Winter Vegetables (Surti Papdi, Lilva), Methi Muthiya", instructions: "A traditional Gujarati dish. Slow-cooked mixed vegetables and gram flour dumplings in a spicy green herb paste.", image: 'bg-teal-200', category: 'Vegetarian', isFavorite: false },
+            { id: BASE_ID + 15, name: "Misal Pav", ingredients: "Moth Beans Sprouts (Usal), Kat (Curry), Pav, Farsan", instructions: "Serve a fiery spicy moth bean curry topped with farsan and onions, accompanied by pav bread.", image: 'bg-gray-400', category: 'Snack', isFavorite: false },
+            { id: BASE_ID + 16, name: "Litti Chokha", ingredients: "Sattu (Roasted Gram Flour), Whole Wheat Dough, Baingan (Brinjal)", instructions: "Stuff spiced Sattu mixture into dough balls, bake (or fry), and serve with smoky mashed vegetable chokha.", image: 'bg-stone-200', category: 'Vegetarian', isFavorite: false },
+            { id: BASE_ID + 17, name: "Dosa", ingredients: "Rice, Urad Dal (Lentils), Potatoes, Ghee", instructions: "Ferment the batter, spread thinly on a hot griddle, fill with spiced potato mix, and cook until crisp. Serve with sambar and chutney.", image: 'bg-yellow-400', category: 'Vegetarian', isFavorite: true }
+        ];
+
+        
+        // --- 183 Dummy Recipes ઉમેરવા માટેનું લૂપ (કુલ 200 રેસિપી થશે) ---
+        const categories = ['Vegetarian', 'Non-Veg', 'Dessert', 'Snack', 'Beverage'];
+        const colorPalette = ['bg-red-200', 'bg-yellow-200', 'bg-green-200', 'bg-blue-200', 'bg-indigo-200', 'bg-purple-200', 'bg-orange-200', 'bg-pink-200', 'bg-lime-200', 'bg-amber-200', 'bg-cyan-200', 'bg-fuchsia-200', 'bg-rose-200', 'bg-teal-200', 'bg-gray-400', 'bg-stone-200', 'bg-yellow-400'];
+
+        if (recipes.length === 17) { 
+            for (let i = 18; i <= 200; i++) {
+                const category = categories[i % categories.length];
+                const isFavorite = i % 7 === 0;
+                const color = colorPalette[i % colorPalette.length];
+
+                recipes.push({
+                    id: BASE_ID + i,
+                    name: `Recipe Item ${i}`,
+                    ingredients: `Dummy Ingredient ${i*2}, Dummy Ingredient ${i*3}, Dummy Spice ${i}`,
+                    instructions: `This is the detailed instruction for Recipe Item ${i}. Since this is a test entry, the instruction is generic but long enough to fill the instruction area. Check card flip animation!`,
+                    image: color,
+                    category: category,
+                    isFavorite: isFavorite
+                });
+            }
+        }
+        // ---------------------------------------------------------------------
+
+        const recipesList = document.getElementById('recipes-list');
+        const formContainer = document.getElementById('recipe-form-container');
+        const form = document.getElementById('recipe-form');
+        const addButton = document.getElementById('add-recipe-btn');
+        const cancelButton = document.getElementById('cancel-btn');
+        const searchInput = document.getElementById('search-input');
+        const categoryFilter = document.getElementById('category-filter');
+        const mainContent = document.getElementById('main-content');
+        const splashScreen = document.getElementById('splash-screen');
+        const teamSection = document.getElementById('team-section'); 
+        const themeToggle = document.getElementById('theme-toggle');
+        const deleteModalOverlay = document.getElementById('delete-modal-overlay');
+        const deleteModal = document.getElementById('delete-modal');
+        const confirmDeleteBtn = document.getElementById('confirm-delete-btn');
+        const cancelDeleteBtn = document.getElementById('cancel-delete-btn');
+        
+        // New elements
+        const loginOverlay = document.getElementById('login-overlay');
+        const loginModal = document.getElementById('login-modal');
+        const loginForm = document.getElementById('login-form');
+        const loginError = document.getElementById('login-error');
+        const logoutBtn = document.getElementById('logout-btn');
+        const videoBg = document.getElementById('video-bg');
+        
+        // NEW Thank You Elements
+        const thankYouBtn = document.getElementById('thank-you-btn');
+        const thankYouScreen = document.getElementById('thank-you-screen');
+
+        let editingId = null;
+        let deleteCandidateId = null;
+        let loggedIn = false;
+
+        // --- Theme Functions ---
+        function applyInitialTheme() {
+            const savedTheme = localStorage.getItem('theme');
+            if (savedTheme === 'dark' || (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                document.documentElement.classList.add('dark');
+                document.getElementById('moon-icon').style.display = 'none';
+                document.getElementById('sun-icon').style.display = 'block';
+            } else {
+                document.getElementById('moon-icon').style.display = 'block';
+                document.getElementById('sun-icon').style.display = 'none';
+            }
+        }
+
+        function toggleDarkMode() {
+            const isDark = document.documentElement.classList.toggle('dark');
+            localStorage.setItem('theme', isDark ? 'dark' : 'light');
+            document.getElementById('moon-icon').style.display = isDark ? 'none' : 'block';
+            document.getElementById('sun-icon').style.display = isDark ? 'block' : 'none';
+            gsap.to(document.body, { duration: 0.5, ease: "power1.inOut" });
+        }
+
+
+        // --- Core Functions (CRUD) ---
+
+        function saveRecipes() {
+            localStorage.setItem('recipes', JSON.stringify(recipes));
+        }
+
+        function renderRecipes(filter = '') {
+            const currentCards = Array.from(recipesList.children).map(card => ({
+                id: parseInt(card.getAttribute('data-id')),
+                element: card
+            }));
+            
+            const selectedCategory = categoryFilter.value;
+
+            const filteredRecipes = recipes.filter(recipe => {
+                const searchMatch = recipe.name.toLowerCase().includes(filter.toLowerCase()) || 
+                                    recipe.ingredients.toLowerCase().includes(filter.toLowerCase());
+                const categoryMatch = selectedCategory === 'ALL' || recipe.category === selectedCategory;
+                return searchMatch && categoryMatch;
+            });
+            
+            const newCardIds = new Set(filteredRecipes.map(r => r.id));
+
+            // GSAP Animation: Animate out recipes that are no longer in the list (Search Out)
+            currentCards.forEach(card => {
+                if (!newCardIds.has(card.id)) {
+                    gsap.to(card.element, { 
+                        duration: 0.4, 
+                        opacity: 0, 
+                        scale: 0.8, 
+                        height: 0, 
+                        margin: 0, 
+                        ease: "power2.in", 
+                        onComplete: () => {
+                            card.element.remove();
+                            if (recipesList.children.length === 0) {
+                                document.getElementById('no-recipes-message').classList.remove('hidden');
+                            }
+                        } 
+                    });
+                }
+            });
+
+            // GSAP Animation: Animate in new/filtered recipes (Search In)
+            const fragment = document.createDocumentFragment();
+            const cardsToAnimateIn = [];
+
+            filteredRecipes.forEach(recipe => {
+                const existingCard = currentCards.find(c => c.id === recipe.id);
+                if (!existingCard) {
+                    const cardHtml = createRecipeCard(recipe);
+                    fragment.appendChild(cardHtml);
+                    cardsToAnimateIn.push(cardHtml);
+                }
+            });
+            
+            recipesList.appendChild(fragment);
+            
+            gsap.from(cardsToAnimateIn, { 
+                duration: 0.8, 
+                opacity: 0, 
+                y: 50, 
+                scale: 0.9, 
+                stagger: 0.1, 
+                ease: "back.out(1.2)" 
+            });
+
+            // Handle No Recipes Message after animations
+            if (filteredRecipes.length === 0 && recipesList.children.length === 0) {
+                 document.getElementById('no-recipes-message').classList.remove('hidden');
+            } else if (filteredRecipes.length > 0) {
+                 document.getElementById('no-recipes-message').classList.add('hidden');
+            }
+        }
+
+        function createRecipeCard(recipe) {
+            const container = document.createElement('div');
+            container.className = 'recipe-card-container perspective relative h-96 sm:h-80'; 
+            container.setAttribute('data-id', recipe.id);
+            
+            const colorPalette = ['bg-red-200', 'bg-yellow-200', 'bg-green-200', 'bg-blue-200', 'bg-indigo-200', 'bg-purple-200', 'bg-orange-200', 'bg-pink-200', 'bg-lime-200', 'bg-amber-200', 'bg-cyan-200', 'bg-fuchsia-200', 'bg-rose-200', 'bg-teal-200', 'bg-gray-400', 'bg-stone-200', 'bg-yellow-400'];
+            const randomColor = recipe.image || colorPalette[Math.floor(Math.random() * colorPalette.length)];
+            
+            const favoriteIcon = recipe.isFavorite ? 
+                `<svg class="h-6 w-6 text-red-500 fill-current" viewBox="0 0 24 24" fill="none" stroke="currentColor" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/></svg>` : 
+                `<svg class="h-6 w-6 text-gray-400 hover:text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/></svg>`;
+
+            container.innerHTML = `
+                <div class="recipe-card-inner h-full">
+                    <div class="recipe-card-front bg-white dark:bg-gray-800 p-6 rounded-xl shadow-xl border-t-8 border-teal-500 flex flex-col justify-between transition duration-300">
+                        <div>
+                            <div class="flex justify-between items-start mb-4">
+                                <div class="h-16 w-16 ${randomColor} rounded-full flex items-center justify-center text-3xl transform rotate-12">🍲</div>
+                                <button class="favorite-btn p-1 transition duration-200 transform hover:scale-110" data-id="${recipe.id}">
+                                    ${favoriteIcon}
+                                </button>
+                            </div>
+                            <h2 class="text-2xl font-bold text-gray-800 dark:text-gray-200 mb-2">${recipe.name}</h2>
+                            <p class="text-xs text-teal-600 dark:text-teal-400 font-semibold mb-2">${recipe.category || 'N/A'}</p>
+                            <p class="text-sm text-gray-500 dark:text-gray-400 italic">Ingredients: ${recipe.ingredients.split(',').slice(0, 3).join(', ')}${recipe.ingredients.split(',').length > 3 ? '...' : ''}</p>
+                        </div>
+                        <p class="text-sm text-teal-600 dark:text-teal-400 font-semibold mt-4 border-t pt-2 border-gray-100 dark:border-gray-700">Hover for instructions & options →</p>
+                    </div>
+
+                    <div class="recipe-card-back bg-gray-800 text-white p-6 rounded-xl shadow-xl flex flex-col justify-between overflow-y-auto">
+                        <div>
+                            <h3 class="text-xl font-bold mb-3 text-teal-400 border-b pb-2 border-gray-700">${recipe.name} Instructions</h3>
+                            <p class="text-sm leading-relaxed max-h-40 overflow-y-auto custom-scrollbar">${recipe.instructions}</p>
+                        </div>
+                        <div class="mt-4 flex space-x-2">
+                            <button class="edit-btn bg-blue-500 hover:bg-blue-600 text-white text-sm py-2 px-3 rounded transition duration-200 transform hover:scale-105" data-id="${recipe.id}">Edit</button>
+                            <button class="delete-btn bg-red-500 hover:bg-red-600 text-white text-sm py-2 px-3 rounded transition duration-200 transform hover:scale-105" data-id="${recipe.id}">Delete</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            // Attach event listeners to the new buttons
+            container.querySelector('.edit-btn').addEventListener('click', () => editRecipe(recipe.id));
+            container.querySelector('.delete-btn').addEventListener('click', () => showDeleteModal(recipe.id));
+            container.querySelector('.favorite-btn').addEventListener('click', (e) => toggleFavorite(recipe.id, e.currentTarget));
+
+            return container;
+        }
+
+        function submitForm(e) {
+            e.preventDefault();
+
+            const newRecipe = {
+                name: document.getElementById('recipe-name').value,
+                ingredients: document.getElementById('recipe-ingredients').value,
+                instructions: document.getElementById('recipe-instructions').value,
+                category: document.getElementById('recipe-category').value
+            };
+
+            if (editingId) {
+                const index = recipes.findIndex(r => r.id === editingId);
+                if (index !== -1) {
+                    recipes[index] = { ...recipes[index], ...newRecipe };
+                }
+            } else {
+                // Ensure new recipe gets a truly unique ID
+                const maxId = recipes.length > 0 ? Math.max(...recipes.map(r => r.id)) : Date.now();
+                newRecipe.id = maxId + 1;
+                newRecipe.isFavorite = false; // Default to not favorite
+                recipes.unshift(newRecipe);
+            }
+
+            saveRecipes();
+            renderRecipes(searchInput.value);
+            hideForm();
+        }
+
+        function editRecipe(id) {
+            const recipe = recipes.find(r => r.id === id);
+            if (!recipe) return;
+            
+            editingId = id;
+            document.getElementById('form-title').textContent = 'Edit Recipe';
+            document.getElementById('recipe-name').value = recipe.name;
+            document.getElementById('recipe-ingredients').value = recipe.ingredients;
+            document.getElementById('recipe-instructions').value = recipe.instructions;
+            document.getElementById('recipe-category').value = recipe.category;
+            document.getElementById('submit-btn').textContent = 'Update Recipe';
+            showForm(true); 
+            
+            gsap.to(window, { duration: 0.8, scrollTo: { y: formContainer, offsetY: 20 }, ease: "power2.inOut" });
+        }
+
+        // --- Favorite Logic with GSAP Animation ---
+        function toggleFavorite(id, buttonElement) {
+            const recipe = recipes.find(r => r.id === id);
+            if (!recipe) return;
+
+            recipe.isFavorite = !recipe.isFavorite;
+            saveRecipes();
+
+            // GSAP Pulse Animation
+            gsap.timeline()
+                .to(buttonElement, { duration: 0.2, scale: 1.5, rotation: 10, ease: "power2.out" })
+                .to(buttonElement, { duration: 0.3, scale: 1, rotation: 0, ease: "back.out(1.7)" });
+            
+            // Update Icon
+            const iconHtml = recipe.isFavorite ? 
+                `<svg class="h-6 w-6 text-red-500 fill-current" viewBox="0 0 24 24" fill="none" stroke="currentColor" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/></svg>` : 
+                `<svg class="h-6 w-6 text-gray-400 hover:text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/></svg>`;
+            buttonElement.innerHTML = iconHtml;
+        }
+
+        // --- Delete Modal Logic ---
+        function showDeleteModal(id) {
+            deleteCandidateId = id;
+            const recipe = recipes.find(r => r.id === id);
+            
+            const cardElement = recipesList.querySelector(`.recipe-card-container[data-id="${id}"]`);
+            if (cardElement) {
+                gsap.to(cardElement, { duration: 0.1, x: 5, repeat: 3, yoyo: true, clearProps: "x" });
+            }
+
+            document.getElementById('delete-recipe-name').textContent = recipe.name;
+            deleteModalOverlay.style.display = 'flex';
+            
+            gsap.fromTo(deleteModal, { scale: 0.5, opacity: 0 }, { duration: 0.3, scale: 1, opacity: 1, ease: "back.out(1.7)" });
+        }
+
+        function hideDeleteModal() {
+            gsap.to(deleteModal, { 
+                duration: 0.3, 
+                scale: 0.5, 
+                opacity: 0, 
+                ease: "power2.in", 
+                onComplete: () => {
+                    deleteModalOverlay.style.display = 'none';
+                    deleteCandidateId = null;
+                }
+            });
+        }
+
+        function deleteConfirmed() {
+            const id = deleteCandidateId;
+            if (!id) return;
+            
+            const cardElement = recipesList.querySelector(`.recipe-card-container[data-id="${id}"]`);
+            if (!cardElement) return;
+
+            hideDeleteModal();
+
+            gsap.to(cardElement, { 
+                duration: 0.5, 
+                opacity: 0, 
+                scale: 0.5, 
+                rotationX: 90,
+                ease: "back.in(1.7)",
+                onComplete: () => {
+                    recipes = recipes.filter(r => r.id !== id);
+                    saveRecipes();
+                    renderRecipes(searchInput.value); 
+                }
+            });
+        }
+
+        // --- Animation Functions (GSAP) ---
+
+        function showForm(isEditing = false) {
+            if (formContainer.style.display === 'none' || formContainer.style.height === '0px') {
+                formContainer.style.display = 'block';
+                const formHeight = form.clientHeight + 40; 
+                
+                gsap.fromTo(formContainer, 
+                    { height: 0, opacity: 0, paddingTop: 0, paddingBottom: 0 }, 
+                    { 
+                        duration: 0.6, 
+                        height: formHeight, 
+                        opacity: 1, 
+                        paddingTop: 24, 
+                        paddingBottom: 24, 
+                        ease: "power2.out" 
+                    }
+                );
+            }
+        }
+
+        function hideForm() {
+            gsap.to(formContainer, { 
+                duration: 0.4, 
+                height: 0, 
+                opacity: 0, 
+                paddingTop: 0, 
+                paddingBottom: 0, 
+                ease: "power2.in", 
+                onComplete: () => {
+                    formContainer.style.display = 'none';
+                    form.reset();
+                    editingId = null;
+                    document.getElementById('form-title').textContent = 'Add New Recipe';
+                    document.getElementById('submit-btn').textContent = 'Save Recipe';
+                }
+            });
+        }
+        
+        function initSplash() {
+            const tl = gsap.timeline({ defaults: { ease: "power2.out" } });
+
+            tl.from("#splash-intro-context", { duration: 1.0, y: -50, opacity: 0, delay: 0.5 })
+              .from("#splash-icon-student, #splash-icon-food", { 
+                  duration: 1.0, 
+                  y: 50, 
+                  opacity: 0, 
+                  scale: 0.5, 
+                  stagger: 0.5, 
+                  ease: "back.out(1.7)" 
+              }, "<0.3") 
+              .to("#splash-icon-group", { duration: 1.5, rotation: 360, ease: "elastic.out(1, 0.5)" }, "<0.2") 
+              .from("#splash-title", { duration: 1.5, opacity: 0, scale: 1.3, rotation: 10, ease: "power4.out" }, "<0.5") 
+              .to("#splash-title", { duration: 1.0, scale: 0.95, yoyo: true, repeat: 1, ease: "power1.inOut" }) 
+              .from("#splash-names", { duration: 1.0, y: 30, opacity: 0 }, "<0.5") 
+              .from("#splash-tagline", { duration: 1.0, y: 30, opacity: 0 }, "<0.5") 
+              
+              .to("#splash-screen", { 
+                  duration: 1.5, 
+                  opacity: 0, 
+                  scale: 1.1, 
+                  display: 'none', 
+                  delay: 2.0, 
+                  onComplete: () => {
+                      showLoginModal();
+                  }
+              });
+        }
+        
+        function animateTeamCards() {
+            gsap.timeline({ delay: 0.5 })
+                .to("#card-feny", { duration: 0.8, scale: 1, opacity: 1, x: 0, ease: "back.out(1.7)" })
+                .to("#card-Radhika", { duration: 0.8, scale: 1, opacity: 1, x: 0, ease: "back.out(1.7)" })
+                .to("#card-mayank", { duration: 0.8, scale: 1, opacity: 1, x: 0, ease: "back.out(1.7)" }, "<0.2");
+        }
+
+        // --- Login Logic ---
+        function showLoginModal() {
+            loginOverlay.style.display = 'flex';
+            gsap.fromTo(loginModal, 
+                { scale: 0.5, opacity: 0, rotationY: 90 }, 
+                { duration: 0.8, scale: 1, opacity: 1, rotationY: 0, ease: "back.out(1.7)" }
+            );
+        }
+
+        function hideLoginModal() {
+            gsap.to(loginModal, { 
+                duration: 0.5, 
+                scale: 0.5, 
+                opacity: 0, 
+                rotationY: -90, 
+                ease: "power2.in",
+                onComplete: () => {
+                    loginOverlay.style.display = 'none';
+                } 
+            });
+        }
+
+        loginForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            // const username = document.getElementById('username').value;
+            // const password = document.getElementById('password').value;
+
+            // લૉગિન બાયપાસ
+            if (true) { 
+                loggedIn = true;
+                loginError.classList.add('hidden');
+                
+                // GSAP: Login Success Animation
+                gsap.timeline()
+                    .to(loginModal, { duration: 0.5, scale: 1.1, opacity: 0, y: -50, ease: "power2.in" })
+                    .to(loginOverlay, { 
+                        duration: 0.1, 
+                        display: 'none', 
+                        onComplete: () => {
+                            mainContent.style.display = 'block';
+                            gsap.to(mainContent, { duration: 1.0, opacity: 1, ease: "power2.out" });
+                            animateTeamCards();
+                            renderRecipes(searchInput.value);
+                            initSlider(); 
+                        } 
+                    });
+            } else {
+                loginError.classList.remove('hidden');
+                // GSAP: Shake on error
+                gsap.to(loginModal, { duration: 0.1, x: 10, repeat: 3, yoyo: true, clearProps: "x", ease: "power1.inOut" });
+            }
+        });
+        
+        logoutBtn.addEventListener('click', () => {
+            loggedIn = false;
+            gsap.to(mainContent, { 
+                duration: 0.5, 
+                opacity: 0, 
+                onComplete: () => {
+                    mainContent.style.display = 'none';
+                    document.getElementById('username').value = '';
+                    document.getElementById('password').value = '';
+                    showLoginModal();
+                }
+            });
+        });
+
+        // --- Video Slider Logic ---
+        let currentSlide = 0;
+        const totalSlides = 3; 
+        const sliderTrack = document.getElementById('slider-track');
+        const dots = document.querySelectorAll('.slider-dot');
+        const prevButton = document.getElementById('prev-slide');
+        const nextButton = document.getElementById('next-slide');
+
+        function updateSlider() {
+            const slideWidth = document.querySelector('.slider-item').offsetWidth;
+            const xOffset = -currentSlide * slideWidth;
+            
+            // GSAP: Animated slide movement
+            gsap.to(sliderTrack, { 
+                duration: 0.7, 
+                x: xOffset, 
+                ease: "power2.inOut" 
+            });
+
+            // Update dots
+            dots.forEach((dot, index) => {
+                if (index === currentSlide) {
+                    dot.classList.add('bg-teal-600');
+                    dot.classList.remove('bg-gray-400');
+                } else {
+                    dot.classList.remove('bg-teal-600');
+                    dot.classList.add('bg-gray-400');
+                }
+            });
+        }
+
+        function goToSlide(index) {
+            currentSlide = (index + totalSlides) % totalSlides;
+            updateSlider();
+        }
+
+        function initSlider() {
+            dots.forEach(dot => {
+                dot.addEventListener('click', (e) => {
+                    goToSlide(parseInt(e.target.dataset.slide));
+                });
+            });
+
+            prevButton.addEventListener('click', () => goToSlide(currentSlide - 1));
+            nextButton.addEventListener('click', () => goToSlide(currentSlide + 1));
+            
+            // Re-calculate on window resize
+            window.addEventListener('resize', updateSlider);
+            updateSlider(); // Initial call
+        }
+
+        // ********** NEW: Thank You Finale Logic **********
+        function showThankYouScreen() {
+            // 1. Animate out the main content impressively
+            gsap.to(mainContent, {
+                duration: 1.5,
+                opacity: 0,
+                y: -1000, // Fly up and away
+                rotation: -20, // Add some rotation for flair
+                scale: 0.5,
+                ease: "power3.in",
+                onComplete: () => {
+                    mainContent.style.display = 'none';
+                    
+                    // 2. Make the Thank You screen visible
+                    thankYouScreen.style.pointerEvents = 'auto';
+                    
+                    // 3. Animate the Thank You screen in
+                    const tl = gsap.timeline({ defaults: { ease: "power2.out" } });
+                    
+                    tl.to(thankYouScreen, { duration: 0.5, opacity: 1 })
+                      .fromTo('#thank-you-container', 
+                            { scale: 0.5, rotationX: 90, opacity: 0 }, 
+                            { duration: 1.2, scale: 1, rotationX: 0, opacity: 1, ease: "back.out(1.7)" })
+                      .from("#thank-you-main-text", { duration: 0.8, y: 50, opacity: 0, ease: "power4.out" }, "<0.4")
+                      .from("#thank-you-sub-text", { duration: 0.8, y: 30, opacity: 0, ease: "power4.out" }, "<0.2")
+                      .from("#name-feny, #name-mayank #name-Radhika, .text-lg", { duration: 0.5, opacity: 0, y: 10, ease: "power2.out", stagger: 0.2 }, "<0.3")
+                      .to("#thank-you-main-text", { duration: 0.5, scale: 1.05, repeat: -1, yoyo: true, ease: "power1.inOut" }, "<0.5"); // Subtle pulse
+                }
+            });
+        }
+        // ************************************************
+
+
+        // --- Event Listeners and Initializers ---
+
+        document.addEventListener('DOMContentLoaded', () => {
+            applyInitialTheme();
+            initSplash();
+        });
+
+        addButton.addEventListener('click', () => {
+            form.reset();
+            editingId = null;
+            document.getElementById('form-title').textContent = 'Add New Recipe';
+            document.getElementById('submit-btn').textContent = 'Save Recipe';
+            showForm();
+            gsap.to(window, { duration: 0.8, scrollTo: { y: formContainer, offsetY: 20 }, ease: "power2.inOut" });
+        });
+        
+        cancelButton.addEventListener('click', hideForm);
+        form.addEventListener('submit', submitForm);
+        searchInput.addEventListener('input', () => renderRecipes(searchInput.value));
+        categoryFilter.addEventListener('change', () => renderRecipes(searchInput.value));
+        themeToggle.addEventListener('click', toggleDarkMode);
+        
+        // Navigation Smooth Scroll
+        document.querySelectorAll('nav a').forEach(anchor => {
+            anchor.addEventListener('click', function (e) {
+                e.preventDefault();
+                const targetId = this.getAttribute('href');
+                if (targetId && targetId !== '#') {
+                    gsap.to(window, { duration: 0.8, scrollTo: { y: targetId, offsetY: 70 }, ease: "power2.inOut" });
+                }
+            });
+        });
+
+        // Delete Modal Listeners
+        confirmDeleteBtn.addEventListener('click', deleteConfirmed);
+        cancelDeleteBtn.addEventListener('click', hideDeleteModal);
+        
+        // NEW Thank You Button Listener
+        thankYouBtn.addEventListener('click', showThankYouScreen);
+    </script>
+</body>
+</html>
